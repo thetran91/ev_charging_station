@@ -1,7 +1,9 @@
 'use client';
 
-import { SummaryResult, P_LIMIT_KW } from '../types';
+import type { SummaryResult } from '@/lib/domain';
 import { formatNumber } from '../utils/format';
+
+const P_LIMIT_KW = 200; // Grid power limit
 
 interface SummaryCardsProps {
   summary: SummaryResult;

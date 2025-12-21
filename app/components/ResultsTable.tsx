@@ -1,6 +1,6 @@
 'use client';
 
-import { ModelResult } from '../types';
+import type { ModelResult } from '@/lib/domain';
 import { formatNumber } from '../utils/format';
 
 interface ResultsTableProps {
@@ -54,11 +54,11 @@ export default function ResultsTable({ results }: ResultsTableProps) {
           <tbody className="divide-y divide-indigo-100">
             {activeResults.map((result, index) => (
               <tr
-                key={result.model}
+                key={result.modelSpecId}
                 className={index % 2 === 0 ? 'bg-white' : 'bg-indigo-50/50'}
               >
                 <td className="px-4 py-3 text-sm font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                  {result.model}
+                  {result.modelName}
                 </td>
                 <td className="px-4 py-3 text-sm text-slate-700 text-right font-medium">
                   {formatNumber(result.count)}

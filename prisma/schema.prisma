@@ -1,0 +1,128 @@
+// This schema is designed to work with both SQLite (for development) and PostgreSQL (for production)
+// To switch to PostgreSQL:
+// 1. Change provider from "sqlite" to "postgresql"
+// 2. Update DATABASE_URL in .env to your PostgreSQL connection string
+// 3. The model definitions remain the same - Prisma handles the differences
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  // For PostgreSQL, change to: provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model VehicleModelSpec {
+  id            String   @id @default(cuid())
+  brand         String
+  modelName     String
+  batteryCapacityKWh Float
+  maxAcPowerKw  Float?
+  maxDcPowerKw  Float?
+  connectorTypes String  // JSON string for now, can be array in PostgreSQL
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vehicles Vehicle[]
+
+  @@map("vehicle_model_specs")
+}
+
+model Vehicle {
+  id                  String   @id @default(cuid())
+  plateNumber         String   @unique
+  modelSpecId         String
+  odometerKm          Float?
+  initialSOHPercent   Float?
+  initialRULEstimateKm Float?
+  notes               String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  modelSpec          VehicleModelSpec      @relation(fields: [modelSpecId], references: [id], onDelete: Restrict)
+  chargingSessions   ChargingSession[]
+  batteryHealthSnapshots BatteryHealthSnapshot[]
+
+  @@map("vehicles")
+}
+
+model ChargerType {
+  id                String   @id @default(cuid())
+  name              String   @unique
+  powerKw           Float
+  hardwareCostPerUnit Float?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  chargingSessions  ChargingSession[]
+  stationScenarios  StationScenarioChargerConfig[]
+
+  @@map("charger_types")
+}
+
+model StationScenario {
+  id                      String   @id @default(cuid())
+  name                    String
+  description             String?
+  // Configuration stored as JSON string (SQLite) or JSONB (PostgreSQL)
+  // Contains: vehicleMix, avgTargetSOCPercent, stationOperatingHoursPerDay, 
+  // chargerConfig, electricityPricePerKWh, chargingPricePerKWh
+  configuration          String   // JSON string
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  chargerConfigs          StationScenarioChargerConfig[]
+
+  @@map("station_scenarios")
+}
+
+model StationScenarioChargerConfig {
+  id              String   @id @default(cuid())
+  scenarioId      String
+  chargerTypeId   String
+  count           Int
+  createdAt       DateTime @default(now())
+
+  scenario        StationScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  chargerType     ChargerType     @relation(fields: [chargerTypeId], references: [id], onDelete: Restrict)
+
+  @@map("station_scenario_charger_configs")
+}
+
+model ChargingSession {
+  id                String    @id @default(cuid())
+  vehicleId         String
+  chargerTypeId     String
+  bayId             String?
+  startTime         DateTime
+  endTime           DateTime?
+  estimatedEnergyKWh Float?
+  measuredEnergyKWh Float?
+  electricityCost   Float?
+  revenue           Float?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  vehicle           Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  chargerType       ChargerType @relation(fields: [chargerTypeId], references: [id], onDelete: Restrict)
+
+  @@map("charging_sessions")
+}
+
+model BatteryHealthSnapshot {
+  id                String   @id @default(cuid())
+  vehicleId         String
+  timestamp         DateTime @default(now())
+  sohPercent        Float
+  rulKmEstimate     Float?
+  rulTimeDaysEstimate Float?
+  notes             String?
+  createdAt         DateTime @default(now())
+
+  vehicle           Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("battery_health_snapshots")
+}
+

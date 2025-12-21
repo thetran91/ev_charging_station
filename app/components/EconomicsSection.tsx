@@ -1,6 +1,6 @@
 'use client';
 
-import { EconomicsResult } from '../types';
+import type { EconomicsResult } from '@/lib/domain';
 import { formatNumber, formatCurrency } from '../utils/format';
 
 interface EconomicsSectionProps {

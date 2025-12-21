@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import Navigation from "./components/Navigation";
 
 export const metadata: Metadata = {
-  title: "EV Charging Station Planner - VinFast Fleet",
-  description: "Calculate charging station requirements for a mixed VinFast EV fleet on campus",
+  title: "EV Charging & Battery Digital Twin Platform",
+  description: "Comprehensive platform for EV charging station planning, operations, and battery health monitoring",
 };
 
 export default function RootLayout({
@@ -13,7 +14,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <Navigation />
+        {children}
+      </body>
     </html>
   );
 }
