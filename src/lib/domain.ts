@@ -56,6 +56,15 @@ export interface StationScenario {
   name: string;
   description?: string | null;
   configuration: StationScenarioConfiguration; // Parsed from JSON
+  // CAPEX fields
+  infrastructureCost?: number | null;
+  designAndPermitCost?: number | null;
+  // OPEX fields
+  maintenanceCostPerYear?: number | null;
+  otherFixedOpexPerYear?: number | null;
+  // Financial parameters
+  projectLifetimeYears?: number | null;
+  discountRatePercent?: number | null;
   createdAt: Date;
   updatedAt: Date;
   chargerConfigs?: StationScenarioChargerConfig[];
@@ -214,6 +223,15 @@ export interface CreateStationScenarioInput {
     chargerTypeId: string;
     count: number;
   }>;
+  // CAPEX fields
+  infrastructureCost?: number;
+  designAndPermitCost?: number;
+  // OPEX fields
+  maintenanceCostPerYear?: number;
+  otherFixedOpexPerYear?: number;
+  // Financial parameters
+  projectLifetimeYears?: number;
+  discountRatePercent?: number;
 }
 
 export interface CreateChargingSessionInput {

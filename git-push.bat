@@ -26,15 +26,15 @@ echo.
 
 REM Commit
 echo Committing changes...
-git commit -m "Feature: Add charger type selector and grid limit configuration
+git commit -m "Fix: Resolve planning page data loading and API route issues
 
-- Add PlanningChargerConfig component for selecting charger types
-- Add grid limit/peak power input field
-- Update calculations to use selected charger type
-- Improve fleet configuration UX with brand grouping and search
-- Fix expand/collapse functionality for vehicle models
-- Move VinFast brand to top of list
-- Add re-export files for lib and server modules to fix import resolution"
+- Fix useEffect dependencies to prevent unnecessary data reloads
+- Add console logging for debugging data loading
+- Separate SOC update logic from initial data loading
+- Ensure data loads only once on component mount
+- Fix API routes error handling to match working route patterns
+- Add seed-database.bat helper script for database seeding
+- Improve error handling and user feedback on planning page"
 echo.
 
 REM Check if remote exists

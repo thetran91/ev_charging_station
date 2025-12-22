@@ -70,6 +70,15 @@ model StationScenario {
   // Contains: vehicleMix, avgTargetSOCPercent, stationOperatingHoursPerDay, 
   // chargerConfig, electricityPricePerKWh, chargingPricePerKWh
   configuration          String   // JSON string
+  // CAPEX fields
+  infrastructureCost     Float?
+  designAndPermitCost    Float?
+  // OPEX fields
+  maintenanceCostPerYear Float?
+  otherFixedOpexPerYear  Float?
+  // Financial parameters
+  projectLifetimeYears   Float?   @default(10)
+  discountRatePercent    Float?
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 

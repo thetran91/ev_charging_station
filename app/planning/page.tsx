@@ -16,7 +16,10 @@ import PlanningFleetConfig from '../components/planning/PlanningFleetConfig';
 import PlanningChargingWindow from '../components/planning/PlanningChargingWindow';
 import PlanningPricing from '../components/planning/PlanningPricing';
 import PlanningChargerConfig from '../components/planning/PlanningChargerConfig';
+import PlanningEconomicsCapexOpex from '../components/planning/PlanningEconomicsCapexOpex';
+import EconomicsResultsCard from '../components/planning/EconomicsResultsCard';
 import SaveScenarioDialog from '../components/planning/SaveScenarioDialog';
+import { calculateEconomics } from '@/lib/economics';
 import { useRouter } from 'next/navigation';
 
 export default function PlanningPage() {
@@ -24,6 +27,7 @@ export default function PlanningPage() {
   const [modelSpecs, setModelSpecs] = useState<VehicleModelSpec[]>([]);
   const [chargerTypes, setChargerTypes] = useState<ChargerType[]>([]);
   const [fleet, setFleet] = useState<Record<string, { count: number; socPercent?: number }>>({});
+  const [loadingError, setLoadingError] = useState<string | null>(null);
   const [socMode, setSocMode] = useState<'common' | 'per-model'>('common');
   const [commonSocPercent, setCommonSocPercent] = useState(40);
   const [startTime, setStartTime] = useState('07:00');
@@ -33,8 +37,15 @@ export default function PlanningPage() {
   const [selectedChargerTypeId, setSelectedChargerTypeId] = useState<string>('');
   const [gridLimitKw, setGridLimitKw] = useState(200);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
+  
+  // CAPEX/OPEX state
+  const [infrastructureCost, setInfrastructureCost] = useState(0);
+  const [designAndPermitCost, setDesignAndPermitCost] = useState(0);
+  const [maintenanceCostPerYear, setMaintenanceCostPerYear] = useState(0);
+  const [otherFixedOpexPerYear, setOtherFixedOpexPerYear] = useState(0);
+  const [projectLifetimeYears, setProjectLifetimeYears] = useState(10);
 
-  // Load data from API
+  // Load data from API (only on mount)
   useEffect(() => {
     async function loadData() {
       try {
@@ -42,13 +53,41 @@ export default function PlanningPage() {
           fetch('/api/vehicle-models'),
           fetch('/api/charger-types'),
         ]);
+        
+        if (!modelsRes.ok) {
+          const errorData = await modelsRes.json();
+          console.error('Error fetching vehicle models:', errorData);
+          throw new Error(errorData.error || 'Failed to fetch vehicle models');
+        }
+        
+        if (!chargersRes.ok) {
+          const errorData = await chargersRes.json();
+          console.error('Error fetching charger types:', errorData);
+          throw new Error(errorData.error || 'Failed to fetch charger types');
+        }
+        
         const models = await modelsRes.json();
         const chargers = await chargersRes.json();
+        
+        // Ensure we got arrays
+        if (!Array.isArray(models)) {
+          console.error('Invalid vehicle models response:', models);
+          throw new Error('Invalid vehicle models response format');
+        }
+        
+        if (!Array.isArray(chargers)) {
+          console.error('Invalid charger types response:', chargers);
+          throw new Error('Invalid charger types response format');
+        }
+        
+        console.log('Loaded vehicle models:', models.length);
+        console.log('Loaded charger types:', chargers.length);
+        
         setModelSpecs(models);
         setChargerTypes(chargers);
         
         // Set default charger type (prefer 7kW AC, otherwise first available)
-        if (chargers.length > 0 && !selectedChargerTypeId) {
+        if (chargers.length > 0) {
           const defaultCharger = chargers.find((c: ChargerType) => c.powerKw === 7) || chargers[0];
           setSelectedChargerTypeId(defaultCharger.id);
         }
@@ -61,10 +100,28 @@ export default function PlanningPage() {
         setFleet(initialFleet);
       } catch (error) {
         console.error('Error loading data:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+        setLoadingError(errorMessage);
+        // Set empty arrays to prevent infinite loading
+        setModelSpecs([]);
+        setChargerTypes([]);
       }
     }
     loadData();
-  }, [commonSocPercent]);
+  }, []); // Only run on mount
+
+  // Update fleet SOC when commonSocPercent changes (but don't reload data)
+  useEffect(() => {
+    if (modelSpecs.length > 0 && socMode === 'common') {
+      setFleet((prev) => {
+        const updated: Record<string, { count: number; socPercent?: number }> = {};
+        Object.keys(prev).forEach((modelId) => {
+          updated[modelId] = { ...prev[modelId], socPercent: commonSocPercent };
+        });
+        return updated;
+      });
+    }
+  }, [commonSocPercent, socMode, modelSpecs.length]);
 
   // Calculate charging window hours from time range
   const chargingWindowHours = useMemo(() => {
@@ -112,6 +169,40 @@ export default function PlanningPage() {
     return calculateResults(inputs, modelSpecs, chargerTypes, gridLimitKw, selectedChargerTypeId);
   }, [inputs, modelSpecs, chargerTypes, gridLimitKw, selectedChargerTypeId]);
 
+  // Calculate CAPEX/OPEX economics
+  const economicsResults = useMemo(() => {
+    if (!results || chargerTypes.length === 0 || !selectedChargerTypeId) {
+      return null;
+    }
+
+    const selectedCharger = chargerTypes.find((c) => c.id === selectedChargerTypeId);
+    if (!selectedCharger) return null;
+
+    // Build charger configs for economics calculation
+    const chargerConfigs = [{
+      chargerType: selectedCharger,
+      count: results.summary.requiredChargers,
+    }];
+
+    return calculateEconomics({
+      infrastructureCost,
+      designAndPermitCost,
+      chargerConfigs,
+      energyCostPerDay: results.economics.dailyCost,
+      maintenanceCostPerYear,
+      otherFixedOpexPerYear,
+      revenuePerDay: results.economics.dailyRevenue,
+    });
+  }, [
+    results,
+    chargerTypes,
+    selectedChargerTypeId,
+    infrastructureCost,
+    designAndPermitCost,
+    maintenanceCostPerYear,
+    otherFixedOpexPerYear,
+  ]);
+
   // Handle save scenario
   const handleSaveScenario = async (dialogData: {
     name: string;
@@ -147,6 +238,11 @@ export default function PlanningPage() {
         description: dialogData.description,
         configuration,
         chargerConfigs: dialogData.chargerConfigs,
+        infrastructureCost,
+        designAndPermitCost,
+        maintenanceCostPerYear,
+        otherFixedOpexPerYear,
+        projectLifetimeYears,
       }),
     });
 
@@ -159,12 +255,31 @@ export default function PlanningPage() {
     router.push('/planning/scenarios');
   };
 
-  if (!results) {
+  // Show loading only if we don't have the basic data yet
+  if (modelSpecs.length === 0 || chargerTypes.length === 0) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/20 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-2xl font-bold text-slate-700 mb-2">Loading...</div>
-          <div className="text-slate-500">Fetching vehicle models and charger types</div>
+        <div className="text-center max-w-md">
+          {loadingError ? (
+            <>
+              <div className="text-2xl font-bold text-red-600 mb-2">Error Loading Data</div>
+              <div className="text-red-500 mb-4">{loadingError}</div>
+              <button
+                onClick={() => {
+                  setLoadingError(null);
+                  window.location.reload();
+                }}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="text-2xl font-bold text-slate-700 mb-2">Loading...</div>
+              <div className="text-slate-500">Fetching vehicle models and charger types</div>
+            </>
+          )}
         </div>
       </div>
     );
@@ -245,30 +360,57 @@ export default function PlanningPage() {
               onElectricityCostChange={setElectricityCostPerKwh}
               onChargingPriceChange={setChargingPricePerKwh}
             />
+
+            <PlanningEconomicsCapexOpex
+              infrastructureCost={infrastructureCost}
+              designAndPermitCost={designAndPermitCost}
+              maintenanceCostPerYear={maintenanceCostPerYear}
+              otherFixedOpexPerYear={otherFixedOpexPerYear}
+              projectLifetimeYears={projectLifetimeYears}
+              onInfrastructureCostChange={setInfrastructureCost}
+              onDesignAndPermitCostChange={setDesignAndPermitCost}
+              onMaintenanceCostPerYearChange={setMaintenanceCostPerYear}
+              onOtherFixedOpexPerYearChange={setOtherFixedOpexPerYear}
+              onProjectLifetimeYearsChange={setProjectLifetimeYears}
+            />
           </div>
 
           {/* Results Panel */}
           <div className="lg:col-span-1 space-y-6">
-            <section>
-              <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-5">
-                Summary
-              </h2>
-              <SummaryCards summary={results.summary} />
-            </section>
+            {results ? (
+              <>
+                <section>
+                  <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-5">
+                    Summary
+                  </h2>
+                  <SummaryCards summary={results.summary} />
+                </section>
 
-            <section>
-              <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-5">
-                Detailed Results by Model
-              </h2>
-              <ResultsTable results={results.perModel} />
-            </section>
+                <section>
+                  <h2 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent mb-5">
+                    Detailed Results by Model
+                  </h2>
+                  <ResultsTable results={results.perModel} />
+                </section>
 
-            <section>
-              <EconomicsSection
-                economics={results.economics}
-                totalEnergyKwh={results.summary.totalEnergyKwh}
-              />
-            </section>
+                <section>
+                  <EconomicsSection
+                    economics={results.economics}
+                    totalEnergyKwh={results.summary.totalEnergyKwh}
+                  />
+                </section>
+
+                {economicsResults && (
+                  <section>
+                    <EconomicsResultsCard economics={economicsResults} />
+                  </section>
+                )}
+              </>
+            ) : (
+              <div className="bg-white rounded-xl shadow-lg border-2 border-indigo-100 p-8 text-center">
+                <p className="text-slate-600">Select a charger type to see calculation results</p>
+              </div>
+            )}
           </div>
         </div>
       </main>

@@ -24,6 +24,12 @@ export async function POST(request: Request) {
       description: body.description,
       configuration: body.configuration,
       chargerConfigs: body.chargerConfigs,
+      infrastructureCost: body.infrastructureCost,
+      designAndPermitCost: body.designAndPermitCost,
+      maintenanceCostPerYear: body.maintenanceCostPerYear,
+      otherFixedOpexPerYear: body.otherFixedOpexPerYear,
+      projectLifetimeYears: body.projectLifetimeYears,
+      discountRatePercent: body.discountRatePercent,
     });
     // Parse configuration JSON
     const scenarioWithParsedConfig = {

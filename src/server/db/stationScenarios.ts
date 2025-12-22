@@ -46,12 +46,24 @@ export async function createStationScenario(data: {
     chargerTypeId: string;
     count: number;
   }>;
+  infrastructureCost?: number;
+  designAndPermitCost?: number;
+  maintenanceCostPerYear?: number;
+  otherFixedOpexPerYear?: number;
+  projectLifetimeYears?: number;
+  discountRatePercent?: number;
 }) {
   return prisma.stationScenario.create({
     data: {
       name: data.name,
       description: data.description,
       configuration: JSON.stringify(data.configuration),
+      infrastructureCost: data.infrastructureCost,
+      designAndPermitCost: data.designAndPermitCost,
+      maintenanceCostPerYear: data.maintenanceCostPerYear,
+      otherFixedOpexPerYear: data.otherFixedOpexPerYear,
+      projectLifetimeYears: data.projectLifetimeYears,
+      discountRatePercent: data.discountRatePercent,
       chargerConfigs: {
         create: data.chargerConfigs.map((cc) => ({
           chargerTypeId: cc.chargerTypeId,
@@ -79,6 +91,12 @@ export async function updateStationScenario(
       chargerTypeId: string;
       count: number;
     }>;
+    infrastructureCost?: number;
+    designAndPermitCost?: number;
+    maintenanceCostPerYear?: number;
+    otherFixedOpexPerYear?: number;
+    projectLifetimeYears?: number;
+    discountRatePercent?: number;
   }
 ) {
   // First delete existing charger configs if updating
@@ -96,6 +114,12 @@ export async function updateStationScenario(
       ...(data.configuration !== undefined && {
         configuration: JSON.stringify(data.configuration),
       }),
+      ...(data.infrastructureCost !== undefined && { infrastructureCost: data.infrastructureCost }),
+      ...(data.designAndPermitCost !== undefined && { designAndPermitCost: data.designAndPermitCost }),
+      ...(data.maintenanceCostPerYear !== undefined && { maintenanceCostPerYear: data.maintenanceCostPerYear }),
+      ...(data.otherFixedOpexPerYear !== undefined && { otherFixedOpexPerYear: data.otherFixedOpexPerYear }),
+      ...(data.projectLifetimeYears !== undefined && { projectLifetimeYears: data.projectLifetimeYears }),
+      ...(data.discountRatePercent !== undefined && { discountRatePercent: data.discountRatePercent }),
       ...(data.chargerConfigs && {
         chargerConfigs: {
           create: data.chargerConfigs.map((cc) => ({
